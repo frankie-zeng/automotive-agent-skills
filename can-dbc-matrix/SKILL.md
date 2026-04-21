@@ -1,15 +1,46 @@
 ---
+name: can-dbc-matrix
+description: Converts CAN .dbc files to canmatrix JSON using canconvert --jsonExportAll, then performs all listing, lookup, and decode analysis on that JSON only (never treat raw .dbc as the analysis source). Use when the user attaches or mentions .dbc files, DBC/CANdb/CAN matrix, canconvert, canmatrix, candump or frame decoding, signal names, arbitration IDs, or vehicle bus databases (e.g. Model3CAN).
+---
 
-## name: can-dbc-matrix
+# CAN DBC Matrix
 
-description: Parse and analyze CAN DBC matrix JSON files exported by canmatrix. Use when working with CAN bus databases, DBC files, CAN messages, signals, ECUs, or when the user provides a canmatrix-exported JSON file for analysis, decoding, or signal lookup.
+## Mandatory workflow (do not skip)
 
-# CAN DBC Matrix JSON Parser
+1. **Convert** the `.dbc` file to JSON with `canconvert` and **`--jsonExportAll`** (full export: ECUs, attributes, value tables, defines). **Before** conversion, verify **canmatrix** is installed; install only if the check fails (see below).
+2. **Analyze** only the resulting JSON (`json.load`, iterate `messages` / `signals`, decode frames). Do not use raw `.dbc` text as the primary source for structure, scaling, or bit layout.
 
-Parse CAN database JSON files exported by the Python `canmatrix` library. The input is always a JSON file produced by `canconvert` with `--jsonExportAll` (full export mode).
+If the user only has a `.dbc` path, run conversion first (see below), then open the generated JSON for all subsequent steps.
+
+### Install check, then convert
+
+Run checks in order; skip `pip install` when the package is already present.
+
+```bash
+python -m pip show canmatrix
+```
+
+- If this prints **Name: canmatrix** and a version, the package is installed → go straight to `canconvert`.
+- If it errors or shows nothing, install then convert:
+
+```bash
+python -m pip install canmatrix
+canconvert input.dbc output.json --jsonExportAll
+```
+
+Use `python -m pip` so the same interpreter is used on Windows and Unix.
+
+If `canconvert` is not on `PATH` (common after `pip install --user` or certain Windows setups), call the same CLI via the module that backs the `canconvert` entry point:
+
+```bash
+python -m canmatrix.cli.convert input.dbc output.json --jsonExportAll
+```
+
+Do **not** use `python -m canmatrix.cli` — that package has no `__main__` and will fail.
+
+Other supported inputs (same pipeline: convert to JSON, then analyze JSON): `.arxml`, `.kcd`, `.dbf`, `.xls(x)`, `.sym`, `.ldf`.
 
 ## Quick Reference: JSON Top-Level Keys
-
 
 | Key              | Type   | Content                        |
 | ---------------- | ------ | ------------------------------ |
@@ -23,11 +54,10 @@ Parse CAN database JSON files exported by the Python `canmatrix` library. The in
 | `baudrate`       | number | CAN bus baudrate               |
 | `fd_baudrate`    | number | CAN FD baudrate                |
 
-
-## Core Workflow
+## Core workflow (after JSON exists)
 
 1. **Load** the JSON with `json.load()`
-2. **Navigate** using the structure documented in [json-schema.md](json-schema.md)
+2. **Navigate** using [json-schema.md](json-schema.md)
 3. **Process** messages and signals as needed
 
 ## Common Tasks
@@ -177,15 +207,6 @@ def signals_received_by(db, ecu_name):
 - Motorola (big-endian) bit numbering: canmatrix exports in "lsb" format by default.
 - `cycle_time` is in milliseconds. 0 or absent means event-triggered.
 
-## DBC to JSON Conversion
+## Additional reference
 
-Use canmatrix's built-in CLI tool:
-
-```bash
-pip install canmatrix
-canconvert input.dbc output.json --jsonExportAll
-```
-
-Other supported input formats: `.arxml`, `.kcd`, `.dbf`, `.xls(x)`, `.sym`, `.ldf`.
-
-See [json-schema.md](json-schema.md) for the complete JSON structure reference.
+See [json-schema.md](json-schema.md) for the complete JSON structure (default vs `--jsonExportAll`).
